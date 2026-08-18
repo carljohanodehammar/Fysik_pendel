@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Pendelrörelse – interaktiv simulering | Tekniskt basår, Jönköping University</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+
+<style>
+  :root{
+    --ju-purple:#961B81;
+    --ju-purple-dark:#6c1360;
+    --ju-purple-light:#f3e3f0;
+    --ju-turquoise:#55AAA7;
+    --ju-blue:#003865;
+    --ju-yellow:#FFB500;
+    --ju-gray:#797979;
+    --bg:#faf8fb;
+    --card:#ffffff;
+    --ink:#22242a;
+    --radius:16px;
+    --shadow:0 4px 18px rgba(0,0,0,0.08);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    line-height:1.55;
+  }
+  #root{min-height:100vh;display:flex;flex-direction:column;}
+
+  .topbar{
+    background:linear-gradient(120deg,var(--ju-purple) 0%, var(--ju-purple-dark) 100%);
+    color:#fff;
+    padding:18px 20px;
+  }
+  .topbar-inner{max-width:1080px;margin:0 auto;display:flex;align-items:center;gap:14px;}
+  .ju-mark{
+    flex:0 0 auto;width:46px;height:46px;border-radius:10px;
+    background:#fff;color:var(--ju-purple);
+    display:flex;align-items:center;justify-content:center;
+    font-weight:800;font-size:17px;box-shadow:0 2px 6px rgba(0,0,0,0.2);
+  }
+  .topbar-text{flex:1 1 auto;min-width:0;}
+  .topbar-eyebrow{font-size:12.5px;text-transform:uppercase;letter-spacing:0.08em;opacity:0.9;font-weight:600;}
+  .topbar-title{font-size:20px;font-weight:750;margin-top:2px;}
+  .topbar-sub{font-size:13.5px;opacity:0.85;margin-top:2px;}
+
+  main{flex:1 1 auto;max-width:1080px;margin:0 auto;width:100%;padding:26px 20px 40px;}
+
+  .card{
+    background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);
+    padding:28px clamp(18px,4vw,36px);margin-bottom:22px;border:1px solid #f0eaf0;
+  }
+  .kicker{
+    display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;
+    text-transform:uppercase;letter-spacing:0.07em;color:var(--ju-purple);
+    background:var(--ju-purple-light);padding:5px 12px;border-radius:20px;margin-bottom:14px;
+  }
+  h1{font-size:clamp(22px,4vw,30px);color:var(--ju-blue);margin:0 0 10px;line-height:1.25;}
+  h2{font-size:18px;color:var(--ju-blue);margin:0 0 12px;}
+  p{margin:0 0 12px;font-size:15.5px;}
+  .lead{font-size:17px;}
+
+  .callout{
+    background:var(--ju-purple-light);border-left:4px solid var(--ju-purple);
+    border-radius:10px;padding:14px 16px;margin:16px 0;font-size:14.5px;
+  }
+  .callout.blue{background:#e6eef4;border-left-color:var(--ju-blue);}
+  .callout b{color:var(--ju-blue);}
+  .formula{
+    font-family:"Cambria Math",Cambria,Georgia,serif;font-size:18px;color:var(--ju-blue);
+    background:#fff;border:1px solid #e6dfe5;border-radius:8px;padding:8px 14px;
+    display:inline-block;margin:6px 0;
+  }
+
+  .sim-grid{display:grid;grid-template-columns:1.1fr 0.9fr;gap:24px;align-items:start;}
+  @media (max-width:800px){.sim-grid{grid-template-columns:1fr;}}
+
+  .canvas-wrap{background:#fbf9fc;border-radius:14px;border:1px solid #ece6ec;padding:10px;}
+  canvas{display:block;width:100%;height:auto;border-radius:8px;}
+
+  .panel-title{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--ju-purple-dark);margin:0 0 12px;}
+
+  .control{margin-bottom:16px;}
+  .control label{display:flex;justify-content:space-between;font-size:14px;font-weight:650;color:var(--ju-blue);margin-bottom:4px;}
+  .control .unit{font-weight:500;color:var(--ju-gray);}
+  input[type=range]{width:100%;accent-color:var(--ju-purple);}
+
+  .radio-group{display:grid;gap:6px;margin-bottom:16px;}
+  .radio-opt{
+    display:flex;align-items:center;gap:8px;font-size:14px;padding:7px 10px;border-radius:8px;
+    border:1.5px solid #e6dfe5;cursor:pointer;transition:border-color .15s ease, background .15s ease;
+  }
+  .radio-opt.active{border-color:var(--ju-purple);background:var(--ju-purple-light);font-weight:650;}
+  .radio-opt input{accent-color:var(--ju-purple);}
+
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;}
+  .btn{
+    font-family:inherit;font-size:14.5px;font-weight:650;padding:10px 18px;border-radius:10px;
+    border:none;cursor:pointer;background:var(--ju-purple);color:#fff;
+    transition:transform .12s ease, background .15s ease;box-shadow:0 2px 6px rgba(150,27,129,0.25);
+  }
+  .btn:hover{background:var(--ju-purple-dark);transform:translateY(-1px);}
+  .btn.secondary{background:#fff;color:var(--ju-purple);border:1.5px solid var(--ju-purple);box-shadow:none;}
+  .btn.secondary:hover{background:var(--ju-purple-light);}
+
+  .checkbox-row{display:flex;align-items:center;gap:8px;font-size:14px;margin-bottom:18px;}
+  .checkbox-row input{accent-color:var(--ju-turquoise);width:16px;height:16px;}
+
+  .readout-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px;}
+  .readout{
+    background:#fdfbfd;border:1px solid #ece6ec;border-radius:10px;padding:10px 12px;
+  }
+  .readout .rlabel{font-size:12px;color:var(--ju-gray);margin-bottom:2px;}
+  .readout .rvalue{font-size:17px;font-weight:700;color:var(--ju-blue);font-variant-numeric:tabular-nums;}
+
+  .terms{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:14px 0 4px;}
+  .term{border:1px solid #ece6ec;border-radius:10px;padding:10px 12px;background:#fdfbfd;}
+  .term b{display:block;color:var(--ju-purple-dark);font-size:14px;margin-bottom:3px;}
+  .term span{font-size:13.5px;color:#444;}
+
+  .source-note{font-size:12.5px;color:var(--ju-gray);margin-top:6px;}
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel" data-presets="react">
+const {useState, useRef, useEffect, useMemo} = React;
+
+/* ---------- Fysikmodell (harmonisk svängning, litet vinkel-antagande) ---------- */
+function usePendulumPhysics(L, g, m, theta0Deg){
+  return useMemo(()=>{
+    const theta0 = theta0Deg * Math.PI/180;
+    const omega = Math.sqrt(g/L);
+    const T = 2*Math.PI/omega;
+    const sMax = L*theta0;
+    const vMax = theta0*Math.sqrt(g*L);
+    const aMax = g*theta0;
+    const FMax = m*aMax;
+    const EMax = 0.5*m*g*L*theta0*theta0;
+    function at(t){
+      const theta = theta0*Math.cos(omega*t);
+      const thetaDot = -theta0*omega*Math.sin(omega*t);
+      const s = L*theta;
+      const v = L*thetaDot;
+      const a = -g*theta;
+      const F = m*a;
+      const KE = 0.5*m*v*v;
+      const PE = 0.5*m*g*L*theta*theta;
+      return {theta, s, v, a, F, KE, PE, E: KE+PE};
+    }
+    return {theta0, omega, T, sMax, vMax, aMax, FMax, EMax, at};
+  }, [L,g,m,theta0Deg]);
+}
+
+const QUANTITIES = [
+  {key:'s', label:'Utslag (s)', unit:'m', color:'#961B81'},
+  {key:'v', label:'Hastighet (v)', unit:'m/s', color:'#55AAA7'},
+  {key:'a', label:'Acceleration (a)', unit:'m/s²', color:'#003865'},
+  {key:'F', label:'Kraft (F)', unit:'N', color:'#c8102e'},
+  {key:'E', label:'Energi (E)', unit:'J', color:'#e08f00'},
+];
+
+function fmt(n, decimals){
+  if(!isFinite(n)) return '–';
+  return n.toLocaleString('sv-SE', {minimumFractionDigits:decimals, maximumFractionDigits:decimals});
+}
+
+/* ---------- Pendeldiagram (canvas) ---------- */
+function PendulumCanvas({phys, tRef, L}){
+  const canvasRef = useRef(null);
+  useEffect(()=>{
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    const pivotX = W/2, pivotY = 46;
+    const availableH = H - pivotY - 40;
+    const pxPerM = Math.max(40, Math.min(220, availableH/Math.max(L,0.3)));
+
+    function draw(){
+      ctx.clearRect(0,0,W,H);
+
+      // upphängning (vägg/tak-markering)
+      ctx.fillStyle = '#003865';
+      ctx.fillRect(pivotX-30, pivotY-8, 60, 8);
+      ctx.strokeStyle = '#003865';
+      ctx.lineWidth = 2;
+      for(let i=-3;i<=3;i++){
+        ctx.beginPath();
+        ctx.moveTo(pivotX + i*10, pivotY-8);
+        ctx.lineTo(pivotX + i*10 - 7, pivotY-18);
+        ctx.stroke();
+      }
+
+      const {theta} = phys.at(tRef.current);
+      const len = L*pxPerM;
+      const bobX = pivotX + len*Math.sin(theta);
+      const bobY = pivotY + len*Math.cos(theta);
+
+      // jämviktsläge (streckad referenslinje)
+      ctx.setLineDash([5,6]);
+      ctx.strokeStyle = '#c9c1c8';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(pivotX, pivotY);
+      ctx.lineTo(pivotX, pivotY+len);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // vinkelbåge
+      const arcR = 34;
+      ctx.strokeStyle = '#FFB500';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(pivotX, pivotY, arcR, Math.PI/2, Math.PI/2 + theta, theta < 0);
+      ctx.stroke();
+
+      // snöre
+      ctx.strokeStyle = '#797979';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(pivotX, pivotY);
+      ctx.lineTo(bobX, bobY);
+      ctx.stroke();
+
+      // pivotpunkt
+      ctx.fillStyle = '#003865';
+      ctx.beginPath();
+      ctx.arc(pivotX, pivotY, 4, 0, 2*Math.PI);
+      ctx.fill();
+
+      // pendelkula
+      const bobR = 14;
+      const grad = ctx.createRadialGradient(bobX-4,bobY-4,2,bobX,bobY,bobR);
+      grad.addColorStop(0, '#c25ab3');
+      grad.addColorStop(1, '#961B81');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(bobX, bobY, bobR, 0, 2*Math.PI);
+      ctx.fill();
+
+      // vinkelvärde
+      ctx.fillStyle = '#003865';
+      ctx.font = '600 13px -apple-system,Segoe UI,Roboto,sans-serif';
+      const degText = (theta*180/Math.PI).toFixed(1) + '°';
+      ctx.fillText(degText, pivotX+arcR+8, pivotY+16);
+    }
+
+    let raf;
+    function loop(){ draw(); raf = requestAnimationFrame(loop); }
+    loop();
+    return ()=>cancelAnimationFrame(raf);
+  }, [phys, L, tRef]);
+
+  return <canvas ref={canvasRef} width={520} height={420} />;
+}
+
+/* ---------- Graf (canvas) ---------- */
+function GraphCanvas({phys, tRef, quantity}){
+  const canvasRef = useRef(null);
+  useEffect(()=>{
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    const padL = 54, padR = 16, padT = 16, padB = 30;
+    const plotW = W-padL-padR, plotH = H-padT-padB;
+
+    const qMeta = QUANTITIES.find(q=>q.key===quantity);
+    const maxLookup = {s:phys.sMax, v:phys.vMax, a:phys.aMax, F:phys.FMax, E:phys.EMax};
+    let yMax = maxLookup[quantity] * 1.15;
+    if(yMax < 1e-6) yMax = 1;
+    const yMin = quantity==='E' ? 0 : -yMax;
+
+    const windowSec = Math.max(phys.T*3, 3);
+
+    function valueAt(t){
+      const d = phys.at(t);
+      return d[quantity];
+    }
+
+    function draw(){
+      ctx.clearRect(0,0,W,H);
+      const tNow = tRef.current;
+      const tStart = Math.max(0, tNow - windowSec);
+
+      // axlar
+      ctx.strokeStyle = '#d8d0d6';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(padL, padT); ctx.lineTo(padL, padT+plotH); ctx.lineTo(padL+plotW, padT+plotH);
+      ctx.stroke();
+
+      // nollinje
+      const yOfVal = (val)=> padT + plotH*(1 - (val - yMin)/(yMax-yMin));
+      const zeroY = yOfVal(0);
+      ctx.strokeStyle = '#e8e1e6';
+      ctx.beginPath(); ctx.moveTo(padL, zeroY); ctx.lineTo(padL+plotW, zeroY); ctx.stroke();
+
+      // y-axel etiketter
+      ctx.fillStyle = '#797979';
+      ctx.font = '11px -apple-system,Segoe UI,Roboto,sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(yMax.toFixed(2), padL-6, padT+10);
+      ctx.fillText(yMin.toFixed(2), padL-6, padT+plotH);
+      ctx.fillText('0', padL-6, zeroY+4);
+
+      // kurva
+      ctx.strokeStyle = qMeta.color;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      const N = 200;
+      for(let i=0;i<=N;i++){
+        const t = tStart + (i/N)*(tNow-tStart || 1);
+        const val = valueAt(t);
+        const x = padL + plotW*((t-tStart)/(windowSec));
+        const y = yOfVal(val);
+        if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+      }
+      ctx.stroke();
+
+      // nuvarande punkt
+      const curVal = valueAt(tNow);
+      const curX = padL + plotW*((tNow-tStart)/windowSec);
+      const curY = yOfVal(curVal);
+      ctx.fillStyle = qMeta.color;
+      ctx.beginPath();
+      ctx.arc(curX, curY, 4.5, 0, 2*Math.PI);
+      ctx.fill();
+
+      // x-axel etikett
+      ctx.fillStyle = '#797979';
+      ctx.textAlign = 'center';
+      ctx.fillText('tid (s)', padL+plotW/2, H-6);
+      ctx.textAlign = 'left';
+      ctx.fillText(qMeta.label + ' [' + qMeta.unit + ']', padL, 12);
+    }
+
+    let raf;
+    function loop(){ draw(); raf = requestAnimationFrame(loop); }
+    loop();
+    return ()=>cancelAnimationFrame(raf);
+  }, [phys, quantity, tRef]);
+
+  return <canvas ref={canvasRef} width={520} height={220} />;
+}
+
+/* ---------- Liverkat readout (uppdateras via DOM-ref, inte React state, för prestanda) ---------- */
+function LiveReadouts({phys, tRef, quantity}){
+  const tSpan = useRef(null);
+  const qSpan = useRef(null);
+  useEffect(()=>{
+    let raf;
+    const qMeta = QUANTITIES.find(q=>q.key===quantity);
+    function loop(){
+      const t = tRef.current;
+      const d = phys.at(t);
+      if(tSpan.current) tSpan.current.textContent = fmt(t % 1000, 2) + ' s';
+      if(qSpan.current) qSpan.current.textContent = fmt(d[quantity], quantity==='F'||quantity==='E' ? 3 : 3) + ' ' + qMeta.unit;
+      raf = requestAnimationFrame(loop);
+    }
+    loop();
+    return ()=>cancelAnimationFrame(raf);
+  }, [phys, quantity, tRef]);
+
+  return (
+    <div className="readout-grid">
+      <div className="readout">
+        <div className="rlabel">Förfluten tid</div>
+        <div className="rvalue" ref={tSpan}>0,00 s</div>
+      </div>
+      <div className="readout">
+        <div className="rlabel">Vald storhet, nu</div>
+        <div className="rvalue" ref={qSpan}>–</div>
+      </div>
+      <div className="readout">
+        <div className="rlabel">Svängningstid T</div>
+        <div className="rvalue">{fmt(phys.T,2)} s</div>
+      </div>
+      <div className="readout">
+        <div className="rlabel">Vinkelfrekvens ω</div>
+        <div className="rvalue">{fmt(phys.omega,2)} rad/s</div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- App ---------- */
+function App(){
+  const [L, setL] = useState(1.0);
+  const [g, setG] = useState(9.82);
+  const [m, setM] = useState(1.0);
+  const [theta0, setTheta0] = useState(20);
+  const [quantity, setQuantity] = useState('s');
+  const [running, setRunning] = useState(true);
+  const [slow, setSlow] = useState(false);
+
+  const phys = usePendulumPhysics(L, g, m, theta0);
+  const tRef = useRef(0);
+  const lastTsRef = useRef(null);
+
+  useEffect(()=>{
+    let raf;
+    function tick(ts){
+      if(lastTsRef.current==null) lastTsRef.current = ts;
+      const dt = (ts - lastTsRef.current)/1000;
+      lastTsRef.current = ts;
+      if(running){
+        tRef.current += dt * (slow ? 0.1 : 1);
+      }
+      raf = requestAnimationFrame(tick);
+    }
+    raf = requestAnimationFrame(tick);
+    return ()=>cancelAnimationFrame(raf);
+  }, [running, slow]);
+
+  function reset(){
+    tRef.current = 0;
+    lastTsRef.current = null;
+    setRunning(false);
+  }
+
+  return (
+    <React.Fragment>
+      <div className="topbar">
+        <div className="topbar-inner">
+          <div className="ju-mark">JU</div>
+          <div className="topbar-text">
+            <div className="topbar-eyebrow">Jönköping University · Tekniskt basår</div>
+            <div className="topbar-title">Pendelrörelse – interaktiv simulering</div>
+            <div className="topbar-sub">Fysik · Mekanik och svängningsrörelse</div>
+          </div>
+        </div>
+      </div>
+
+      <main>
+        <div className="card">
+          <span className="kicker">Simulering</span>
+          <h1>Den matematiska pendeln</h1>
+          <p className="lead">En pendel som svänger fritt utan luftmotstånd eller friktion är ett klassiskt exempel på en <b>harmonisk svängningsrörelse</b>. Ändra pendelns längd, tyngdaccelerationen, massan och utslaget (amplituden) nedan och se hur svängningen förändras i realtid.</p>
+          <p style={{fontSize:13.5,color:'#666'}}>Baserad på och anpassad efter Walter Fendts pendelsimulering (walter-fendt.de), översatt till svenska och anpassad med Jönköping Universitys färgprofil.</p>
+        </div>
+
+        <div className="card">
+          <div className="sim-grid">
+            <div>
+              <div className="canvas-wrap">
+                <PendulumCanvas phys={phys} tRef={tRef} L={L} />
+              </div>
+              <div style={{marginTop:16}}>
+                <div className="panel-title">Vald storhet över tid</div>
+                <div className="canvas-wrap">
+                  <GraphCanvas phys={phys} tRef={tRef} quantity={quantity} />
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <div className="panel-title">Parametrar</div>
+
+              <div className="control">
+                <label>Pendelns längd L <span className="unit">{fmt(L,2)} m</span></label>
+                <input type="range" min="0.2" max="2.5" step="0.05" value={L} onChange={e=>setL(Number(e.target.value))} />
+              </div>
+              <div className="control">
+                <label>Tyngdacceleration g <span className="unit">{fmt(g,2)} m/s²</span></label>
+                <input type="range" min="1" max="20" step="0.1" value={g} onChange={e=>setG(Number(e.target.value))} />
+              </div>
+              <div className="control">
+                <label>Massa m <span className="unit">{fmt(m,2)} kg</span></label>
+                <input type="range" min="0.1" max="2" step="0.05" value={m} onChange={e=>setM(Number(e.target.value))} />
+              </div>
+              <div className="control">
+                <label>Amplitud θ₀ <span className="unit">{fmt(theta0,0)}°</span></label>
+                <input type="range" min="5" max="90" step="1" value={theta0} onChange={e=>setTheta0(Number(e.target.value))} />
+              </div>
+
+              <div className="panel-title" style={{marginTop:22}}>Visa storhet i grafen</div>
+              <div className="radio-group">
+                {QUANTITIES.map(q=>(
+                  <label key={q.key} className={"radio-opt" + (quantity===q.key ? " active":"")}>
+                    <input type="radio" name="quantity" checked={quantity===q.key} onChange={()=>setQuantity(q.key)} />
+                    {q.label} <span style={{color:'#999'}}>[{q.unit}]</span>
+                  </label>
+                ))}
+              </div>
+
+              <div className="btn-row">
+                <button className="btn" onClick={()=>setRunning(r=>!r)}>{running ? 'Pausa' : 'Starta'}</button>
+                <button className="btn secondary" onClick={reset}>Nollställ</button>
+              </div>
+              <label className="checkbox-row">
+                <input type="checkbox" checked={slow} onChange={e=>setSlow(e.target.checked)} />
+                Slöfilm (1/10 hastighet)
+              </label>
+
+              <div className="panel-title">Live-värden</div>
+              <LiveReadouts phys={phys} tRef={tRef} quantity={quantity} />
+            </div>
+          </div>
+        </div>
+
+        <div className="card">
+          <h2>Fysiken bakom simuleringen</h2>
+          <p>För små utslag (θ₀ ungefär mindre än 20–30°) svänger en pendel approximativt harmoniskt, och svängningstiden ges av:</p>
+          <div className="formula">T = 2π√(L/g)</div>
+          <p>Observera att denna formel <b>inte beror på massan eller amplituden</b> – det är en av pendelns mest kända (och lite kontraintuitiva) egenskaper. I denna simulering används just denna approximation för svängningsrörelsen, oavsett hur stort utslaget ställs in på, precis som i originalsimuleringen den bygger på.</p>
+          <Callout>
+            I verkligheten ökar svängningstiden något med amplituden för stora utslag (den så kallade icke-linjära pendeln), men denna effekt är försumbar för de flesta vardagliga pendlar och ingår inte i beräkningen här.
+          </Callout>
+
+          <h2 style={{marginTop:22}}>Nyckelbegrepp</h2>
+          <div className="terms">
+            <div className="term"><b>Utslag (s)</b><span>Avståndet från jämviktsläget, mätt längs pendelns bana.</span></div>
+            <div className="term"><b>Amplitud (θ₀)</b><span>Det maximala utslaget, dvs. startvinkeln pendeln släpps ifrån.</span></div>
+            <div className="term"><b>Svängningstid (T)</b><span>Tiden för en fullständig svängning fram och tillbaka.</span></div>
+            <div className="term"><b>Energibevarande</b><span>Utan friktion omvandlas lägesenergi och rörelseenergi ständigt mellan varandra, men totalenergin är konstant.</span></div>
+          </div>
+        </div>
+      </main>
+    </React.Fragment>
+  );
+}
+
+function Callout({children}){
+  return <div className="callout blue">{children}</div>;
+}
+
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(<App/>);
+</script>
+</body>
+</html>
